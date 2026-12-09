@@ -3,7 +3,7 @@ import type { HandlerInput, RequestHandler, ErrorHandler } from "ask-sdk-core";
 import type { Response } from "ask-sdk-model";
 import { audit } from "./audit.js";
 import { askClaude, type AskResult, type Turn } from "./claude.js";
-import { config, serverToolsEnabled } from "./config.js";
+import { config, isPrivateSkill, serverToolsEnabled } from "./config.js";
 import { clearPending, getPending, startPending, waitFor } from "./pending.js";
 import {
   clearPendingAction,
@@ -18,10 +18,19 @@ import {
   userAllowed,
 } from "./security.js";
 import { escapeSsml, toSpeech, truncateForAlexa } from "./speech.js";
+import type { PreparedAction } from "./tools.js";
 
-/** Funções do backend Claude Code, carregadas só quando ele está em uso. */
-async function cli() {
-  return config.backend === "cli" ? import("./claude-cli.js") : undefined;
+/** Funções de sessão do backend em uso (Claude Code no container ou agente do host). */
+type BackendHooks = {
+  warmUp: (sessionId: string, opts: ReturnType<typeof askOptions>) => void;
+  noteForSession: (sessionId: string, note: string) => void;
+  closeSession: (sessionId: string) => void;
+  cancelAction?: (sessionId: string, action: PreparedAction) => void;
+};
+async function cli(): Promise<BackendHooks | undefined> {
+  if (config.backend === "cli") return import("./claude-cli.js");
+  if (config.backend === "agent") return import("./agent-client.js");
+  return undefined;
 }
 
 function askOptions(input: HandlerInput) {
@@ -146,8 +155,10 @@ async function execute(input: HandlerInput, auth: "confirmacao" | "palavra_de_ac
   }
 
   try {
-    const message = await action.run();
+    const outcome = await action.run();
     await audit({ event: "action_executed", userId: userId(input), action: action.description, auth });
+    if (typeof outcome !== "string") return deliver(input, question, outcome);
+    const message = outcome;
     (await cli())?.noteForSession(id, `o usuário confirmou e a ação foi executada: ${message}`);
     pushHistory(input, question, message);
     return speakAnswer(input, message);
@@ -193,12 +204,26 @@ async function cancelPendingAction(input: HandlerInput): Promise<Response | unde
   if (!pending) return undefined;
   clearPendingAction(id);
   await audit({ event: "action_cancelled", userId: userId(input), action: pending.action.description });
-  (await cli())?.noteForSession(id, `o usuário cancelou a ação "${pending.action.description}".`);
+  const hooks = await cli();
+  hooks?.noteForSession(id, `o usuário cancelou a ação "${pending.action.description}".`);
+  hooks?.cancelAction?.(id, pending.action);
   pushHistory(input, pending.question, `Ação cancelada: ${pending.action.description}.`);
   return say(input, "Tudo bem, cancelei.");
 }
 
 // ---------- handlers ----------
+
+/** Modo agent: contas fora da lista não usam a skill de jeito nenhum (o Claude tem terminal de root). */
+const PrivateSkillHandler: RequestHandler = {
+  canHandle: (input) =>
+    isPrivateSkill() &&
+    Alexa.getRequestType(input.requestEnvelope) !== "SessionEndedRequest" &&
+    (config.allowedUserIds.length === 0 || !userAllowed(userId(input))),
+  handle(input) {
+    console.log(`Acesso negado (skill privada) para: ${userId(input)}`);
+    return input.responseBuilder.speak("Desculpe, esta skill é privada.").withShouldEndSession(true).getResponse();
+  },
+};
 
 const LaunchHandler: RequestHandler = {
   canHandle: (input) => Alexa.getRequestType(input.requestEnvelope) === "LaunchRequest",
@@ -356,6 +381,7 @@ export function buildSkill() {
   const builder = Alexa.SkillBuilders.custom()
     .addRequestInterceptors(LogInterceptor)
     .addRequestHandlers(
+      PrivateSkillHandler,
       LaunchHandler,
       AskHandler,
       ContinueHandler,

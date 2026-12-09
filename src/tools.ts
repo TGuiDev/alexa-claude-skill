@@ -14,7 +14,10 @@ export type PreparedAction = {
   level: Exclude<Level, "read">;
   /** Frase falada, ex.: "reimplantar o app sinuca" */
   description: string;
-  run: () => Promise<string>;
+  /** Texto falado ao concluir, ou outra ação que também precisa de confirmação. */
+  run: () => Promise<string | { type: "action"; action: PreparedAction }>;
+  /** Id do comando no agente do host (backend "agent"). */
+  agentId?: string;
 };
 
 export type ToolOutcome = { kind: "result"; content: string } | { kind: "action"; action: PreparedAction };

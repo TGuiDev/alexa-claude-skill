@@ -24,6 +24,10 @@ function textOf(content: Anthropic.Beta.BetaContentBlock[]): string {
 }
 
 export async function askClaude(history: Turn[], question: string, opts: AskOptions): Promise<AskResult> {
+  if (config.backend === "agent") {
+    const { askAgent } = await import("./agent-client.js");
+    return askAgent(history, question, opts);
+  }
   if (config.backend === "cli") {
     const { askClaudeCli } = await import("./claude-cli.js");
     return askClaudeCli(history, question, opts);

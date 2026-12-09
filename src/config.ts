@@ -34,7 +34,13 @@ export const config = {
   skillId: process.env.ALEXA_SKILL_ID || undefined,
   model: process.env.CLAUDE_MODEL || "claude-opus-5-5",
   // "api": API da Anthropic (ANTHROPIC_API_KEY) · "cli": Claude Code com a assinatura (CLAUDE_CODE_OAUTH_TOKEN)
-  backend: (process.env.CLAUDE_BACKEND === "cli" ? "cli" : "api") as "api" | "cli",
+  // "agent": Claude Code no host, com terminal, via socket (AGENT_SOCKET + AGENT_TOKEN)
+  backend: (["cli", "agent"].includes(process.env.CLAUDE_BACKEND ?? "") ? process.env.CLAUDE_BACKEND : "api") as
+    | "api"
+    | "cli"
+    | "agent",
+  agentSocket: process.env.AGENT_SOCKET || "/var/lib/alexa-claude-agent/agent.sock",
+  agentToken: process.env.AGENT_TOKEN ?? "",
   cliPath: process.env.CLAUDE_CLI_PATH || "claude",
   cliModel: process.env.CLAUDE_CLI_MODEL || "haiku",
   cliTimeoutMs: intEnv("CLAUDE_CLI_TIMEOUT_MS", 60000),
@@ -57,4 +63,7 @@ export const config = {
 };
 
 // Exige o ID da skill: sem ele, qualquer skill da Amazon apontada para este endpoint poderia pedir ações.
+/** No modo agent o Claude tem terminal de root: só contas da lista, e a lista não pode estar vazia. */
+export const isPrivateSkill = () => config.backend === "agent";
+
 export const serverToolsEnabled = () => Boolean(config.dokployUrl && config.dokployApiKey && config.skillId);
