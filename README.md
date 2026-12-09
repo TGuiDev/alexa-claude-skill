@@ -159,3 +159,30 @@ test/           testes (vitest)
 ## Licença
 
 MIT
+
+## Backend "agent": o Claude com terminal no servidor
+
+Com `CLAUDE_BACKEND=agent`, a skill não usa ferramentas fixas: ela repassa a conversa para um **agente que roda no host** (fora do container, como root), que mantém um Claude Code aberto por conversa com acesso ao terminal. Ele responde qualquer coisa que dê para descobrir pelo terminal (nome do computador, processador, logs, temperatura...) e pode agir no servidor.
+
+```
+Alexa ──HTTPS──> container da skill ──socket Unix──> agente no host ──> Claude Code (Bash)
+```
+
+Segurança:
+
+- **Nada novo exposto na rede:** o agente só escuta num socket Unix (`/var/lib/alexa-claude-agent/agent.sock`, dono uid 1000, modo 600), montado no container, e exige o `AGENT_TOKEN` em toda chamada.
+- **Comandos só de leitura** (que o próprio Claude Code reconhece como tal, como `df`, `free`, `cat`, `docker ps`) rodam direto.
+- **Qualquer outro comando** passa pela ferramenta de permissão (`--permission-prompt-tool`): o agente nega, registra a proposta e a skill lê o comando em voz alta pedindo **"sim"**. Comandos destrutivos (`rm`, `reboot`, `kill`, `docker rm/prune`, `DROP TABLE`...) exigem a **palavra de acesso**. Só depois da confirmação aquele comando exato é liberado, uma vez.
+- O Claude Code roda com `--setting-sources project --permission-mode manual`: nenhuma regra "allow" das suas configurações vale aqui.
+- **Skill privada:** neste modo, contas fora de `ALLOWED_USER_IDS` não usam a skill de jeito nenhum, e a lista não pode ficar vazia.
+- As memórias do servidor (`AGENT_MEMORY_DIR`) entram no prompt para ele saber onde fica cada coisa.
+
+Instalação no host:
+
+```sh
+npm ci && npm run build
+printf 'AGENT_TOKEN=%s\n' "$(openssl rand -hex 32)" > /etc/alexa-claude-agent.env && chmod 600 /etc/alexa-claude-agent.env
+cp deploy/alexa-claude-agent.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now alexa-claude-agent
+```
+
+No container da skill: monte `/var/lib/alexa-claude-agent` no mesmo caminho e defina `CLAUDE_BACKEND=agent` e o mesmo `AGENT_TOKEN`. O Claude Code do host usa o login de root (`claude login`), ou seja, a sua assinatura.
