@@ -325,8 +325,19 @@ const ErrorHandlerImpl: ErrorHandler = {
   },
 };
 
+/** Registra o tipo de pedido e o intent (sem valores de slots, que podem conter a palavra de acesso). */
+const LogInterceptor = {
+  process(input: HandlerInput) {
+    const req = input.requestEnvelope.request;
+    const intent = req.type === "IntentRequest" ? ` ${req.intent.name}` : "";
+    const reason = req.type === "SessionEndedRequest" ? ` motivo=${req.reason}${req.error ? ` erro=${req.error.type}: ${req.error.message}` : ""}` : "";
+    console.log(`alexa: ${req.type}${intent}${reason}`);
+  },
+};
+
 export function buildSkill() {
   const builder = Alexa.SkillBuilders.custom()
+    .addRequestInterceptors(LogInterceptor)
     .addRequestHandlers(
       LaunchHandler,
       AskHandler,

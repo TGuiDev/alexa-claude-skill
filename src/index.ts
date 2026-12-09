@@ -5,6 +5,18 @@ import { config, serverToolsEnabled } from "./config.js";
 import { passphraseEnabled } from "./security.js";
 
 const app = express();
+app.set("trust proxy", true);
+
+// Log de acesso: método, caminho, status e tempo (nunca o corpo da requisição).
+app.use((req, res, next) => {
+  const started = Date.now();
+  res.on("finish", () => {
+    if (req.path === "/health") return;
+    const ip = req.get("cf-connecting-ip") ?? req.ip;
+    console.log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - started}ms ip=${ip}`);
+  });
+  next();
+});
 const adapter = new ExpressAdapter(buildSkill(), config.verifySignature, config.verifySignature);
 
 app.get("/health", (_req, res) => {
