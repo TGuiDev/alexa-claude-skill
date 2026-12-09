@@ -25,9 +25,11 @@ A skill funciona de dois jeitos, escolhidos por `CLAUDE_BACKEND`:
 | Cobrança | Créditos da API (console.anthropic.com), por uso | Sua assinatura do Claude (Pro/Max), dentro dos limites do plano |
 | Credencial | `ANTHROPIC_API_KEY` | `CLAUDE_CODE_OAUTH_TOKEN`, gerado com `claude setup-token` |
 | Como chama o Claude | SDK `@anthropic-ai/sdk` | Claude Code em modo não interativo (`claude -p`), instalado na imagem |
-| Tempo típico | 1–3 s | 2–4 s (abre o Claude Code a cada pergunta) |
+| Tempo típico | 1–3 s | 1–3 s (sessão do Claude Code aberta por conversa) |
 
 No modo `cli`, o Claude Code roda **isolado**: `--tools ""` (sem terminal, arquivos ou web), `--restricted` (ignora configurações, plugins e hooks), `--strict-mcp-config` (só o MCP da skill) e `--no-session-persistence`. As ferramentas do servidor chegam a ele por um servidor MCP próprio (`src/mcp-server.ts`): consultas rodam ali, e ações apenas são registradas e voltam para a skill pedir confirmação. Use o modo `cli` só para você: a assinatura é pessoal.
+
+Para responder rápido, cada conversa da Alexa mantém **um processo do Claude Code aberto** (`--input-format stream-json`), com o MCP já carregado. Ele é iniciado em segundo plano assim que você abre a skill, guarda o contexto da conversa e fecha quando você sai, diz "nova conversa" ou fica 5 minutos parado (no máximo 3 abertos ao mesmo tempo). Quando o modelo propõe uma ação, a skill pede a confirmação na hora, sem esperar o turno dele terminar.
 
 Para gerar o token, rode no seu terminal (não aqui no chat, porque ele aparece na tela):
 
@@ -68,6 +70,7 @@ Como a segurança funciona:
 - **Bloqueio:** depois de `MAX_PASSPHRASE_FAILURES` tentativas erradas (padrão 3), as exclusões ficam bloqueadas por `LOCKOUT_MINUTES` (padrão 15). O bloqueio vale para todas as sessões.
 - **A confirmação expira** em `CONFIRM_TTL_SECONDS` (padrão 120 s), e mudar de assunto a descarta.
 - **Só a sua conta:** com `ALLOWED_USER_IDS`, outras contas Alexa só conversam. Para descobrir o seu userId, abra a skill uma vez com a lista vazia e veja o log.
+- **Containers do Swarm:** os apps do Dokploy rodam como serviços do Swarm. A skill não reinicia nem remove direto um container desses em execução (isso deixaria um container órfão) e usa reimplantar o app no lugar. Containers parados podem ser removidos.
 - **Nomes ambíguos** ("sinuca" quando existem `sinuca-web` e `sinuca-server`) nunca viram ação: o Claude pergunta qual deles.
 - **Auditoria:** toda ação executada, cancelada ou com falha, e toda tentativa errada de palavra de acesso, é gravada em `AUDIT_LOG` (padrão `/data/audit.log`) e no log do container. A palavra em si nunca é registrada.
 - Sem `ACCESS_PHRASE` (ou com menos de 8 letras), as ferramentas de exclusão nem são oferecidas ao modelo.
