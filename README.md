@@ -16,6 +16,27 @@ Echo ──► Alexa (nuvem Amazon) ──HTTPS──► este servidor (/alexa) 
 - A Alexa espera no máximo ~8 segundos. Enquanto o Claude pensa, a skill diz "Deixa eu pensar" (resposta progressiva). Se passar de `CLAUDE_TIMEOUT_MS`, ela avisa que ainda está pensando e você diz **"continuar"** para ouvir a resposta quando ficar pronta.
 - A resposta do modelo é limpa de Markdown e escapada para SSML antes de ser falada.
 
+## API ou assinatura do Claude
+
+A skill funciona de dois jeitos, escolhidos por `CLAUDE_BACKEND`:
+
+| | `api` | `cli` |
+|---|---|---|
+| Cobrança | Créditos da API (console.anthropic.com), por uso | Sua assinatura do Claude (Pro/Max), dentro dos limites do plano |
+| Credencial | `ANTHROPIC_API_KEY` | `CLAUDE_CODE_OAUTH_TOKEN`, gerado com `claude setup-token` |
+| Como chama o Claude | SDK `@anthropic-ai/sdk` | Claude Code em modo não interativo (`claude -p`), instalado na imagem |
+| Tempo típico | 1–3 s | 2–4 s (abre o Claude Code a cada pergunta) |
+
+No modo `cli`, o Claude Code roda **isolado**: `--tools ""` (sem terminal, arquivos ou web), `--restricted` (ignora configurações, plugins e hooks), `--strict-mcp-config` (só o MCP da skill) e `--no-session-persistence`. As ferramentas do servidor chegam a ele por um servidor MCP próprio (`src/mcp-server.ts`): consultas rodam ali, e ações apenas são registradas e voltam para a skill pedir confirmação. Use o modo `cli` só para você: a assinatura é pessoal.
+
+Para gerar o token, rode no seu terminal (não aqui no chat, porque ele aparece na tela):
+
+```bash
+claude setup-token
+```
+
+e cole o valor em `CLAUDE_CODE_OAUTH_TOKEN` no Dokploy.
+
 ## Comandos de voz
 
 | Você diz | O que acontece |
@@ -63,7 +84,11 @@ cp .env.example .env
 
 | Variável | Padrão | Descrição |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | — | Chave da API da Anthropic (obrigatória) |
+| `CLAUDE_BACKEND` | `api` | `api` (créditos da API) ou `cli` (assinatura via Claude Code) |
+| `ANTHROPIC_API_KEY` | — | Chave da API da Anthropic (backend `api`) |
+| `CLAUDE_CODE_OAUTH_TOKEN` | — | Token da assinatura, de `claude setup-token` (backend `cli`) |
+| `CLAUDE_CLI_MODEL` | `haiku` | Modelo no backend `cli`: `haiku`, `sonnet` ou `opus` |
+| `CLAUDE_CLI_TIMEOUT_MS` | `60000` | Tempo máximo de uma chamada ao Claude Code |
 | `ALEXA_SKILL_ID` | — | ID da skill (`amzn1.ask.skill...`). Recomendado em produção |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | Modelo usado. `claude-haiku-5-5` responde mais rápido e custa menos |
 | `CLAUDE_EFFORT` | `low` | `low`, `medium`, `high`, `xhigh` ou `max`. Para voz, `low` é o ideal |
@@ -113,7 +138,10 @@ Se preferir a [ASK CLI](https://developer.amazon.com/docs/smapi/quick-start-alex
 src/
   index.ts      servidor Express + verificação da Alexa
   skill.ts      handlers (abrir, perguntar, continuar, nova conversa, ajuda, sair)
-  claude.ts     chamada à API do Claude, loop de ferramentas e prompt de voz
+  claude.ts     backend api: SDK da Anthropic e loop de ferramentas
+  claude-cli.ts backend cli: Claude Code isolado com a assinatura
+  mcp-server.ts ferramentas do servidor expostas ao Claude Code via MCP
+  prompts.ts    prompt de sistema para voz
   tools.ts      ferramentas do servidor e seus níveis de autorização
   dokploy.ts    cliente da API do Dokploy
   security.ts   palavra de acesso, bloqueio, usuários autorizados, ações pendentes
