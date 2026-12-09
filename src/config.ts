@@ -33,6 +33,11 @@ export const config = {
   port: intEnv("PORT", 3000),
   skillId: process.env.ALEXA_SKILL_ID || undefined,
   model: process.env.CLAUDE_MODEL || "claude-opus-5-5",
+  // "api": API da Anthropic (ANTHROPIC_API_KEY) · "cli": Claude Code com a assinatura (CLAUDE_CODE_OAUTH_TOKEN)
+  backend: (process.env.CLAUDE_BACKEND === "cli" ? "cli" : "api") as "api" | "cli",
+  cliPath: process.env.CLAUDE_CLI_PATH || "claude",
+  cliModel: process.env.CLAUDE_CLI_MODEL || "haiku",
+  cliTimeoutMs: intEnv("CLAUDE_CLI_TIMEOUT_MS", 60000),
   effort: effortEnv(),
   timeoutMs: intEnv("CLAUDE_TIMEOUT_MS", 6000),
   maxHistoryTurns: intEnv("MAX_HISTORY_TURNS", 6),
