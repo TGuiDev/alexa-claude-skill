@@ -9,6 +9,8 @@ RUN npm run build && npm prune --omit=dev
 
 FROM node:22-alpine
 ENV NODE_ENV=production
+# Claude Code (backend "cli", que usa a assinatura em vez da API)
+RUN npm install -g @anthropic-ai/claude-code@2 && npm cache clean --force
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
