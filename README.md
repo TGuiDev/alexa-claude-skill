@@ -162,7 +162,7 @@ MIT
 
 ## Backend "agent": o Claude com terminal no servidor
 
-Com `CLAUDE_BACKEND=agent`, a skill não usa ferramentas fixas: ela repassa a conversa para um **agente que roda no host** (fora do container, como root), que mantém um Claude Code aberto por conversa com acesso ao terminal. Ele responde qualquer coisa que dê para descobrir pelo terminal (nome do computador, processador, logs, temperatura...) e pode agir no servidor.
+Com `CLAUDE_BACKEND=agent`, a skill não usa ferramentas fixas: ela repassa a conversa para um **agente que roda no host**, fora do container e como root ([alexa-claude-agent](https://github.com/TGuiDev/alexa-claude-agent)), que mantém um Claude Code aberto por conversa com acesso ao terminal. Ele responde qualquer coisa que dê para descobrir pelo terminal (nome do computador, processador, logs, temperatura...) e pode agir no servidor.
 
 ```
 Alexa ──HTTPS──> container da skill ──socket Unix──> agente no host ──> Claude Code (Bash)
@@ -177,12 +177,6 @@ Segurança:
 - **Skill privada:** neste modo, contas fora de `ALLOWED_USER_IDS` não usam a skill de jeito nenhum, e a lista não pode ficar vazia.
 - As memórias do servidor (`AGENT_MEMORY_DIR`) entram no prompt para ele saber onde fica cada coisa.
 
-Instalação no host:
-
-```sh
-npm ci && npm run build
-printf 'AGENT_TOKEN=%s\n' "$(openssl rand -hex 32)" > /etc/alexa-claude-agent.env && chmod 600 /etc/alexa-claude-agent.env
-cp deploy/alexa-claude-agent.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now alexa-claude-agent
-```
+O agente fica num repositório próprio: [alexa-claude-agent](https://github.com/TGuiDev/alexa-claude-agent), com a instalação no host, a API do socket e as variáveis de ambiente.
 
 No container da skill: monte `/var/lib/alexa-claude-agent` no mesmo caminho e defina `CLAUDE_BACKEND=agent` e o mesmo `AGENT_TOKEN`. O Claude Code do host usa o login de root (`claude login`), ou seja, a sua assinatura.

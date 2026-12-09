@@ -11,7 +11,7 @@ services:
       # Discos extras para o status (opcional, somente leitura). Use com DISK_PATHS.
       # - /mnt/storage:/host/storage:ro
       # - /mnt/hd320:/host/hd320:ro
-      # Backend "agent": socket do agente do host (veja deploy/alexa-claude-agent.service)
+      # Backend "agent": socket do agente do host (veja github.com/TGuiDev/alexa-claude-agent)
       # - /var/lib/alexa-claude-agent:/var/lib/alexa-claude-agent
 
 volumes:
