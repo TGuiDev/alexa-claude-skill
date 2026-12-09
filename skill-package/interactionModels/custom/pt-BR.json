@@ -1,0 +1,200 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "modo claude",
+      "intents": [
+        {
+          "name": "PerguntaIntent",
+          "slots": [
+            {
+              "name": "pergunta",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "pergunta {pergunta}",
+            "pergunte {pergunta}",
+            "me diz {pergunta}",
+            "me fala {pergunta}",
+            "quero saber {pergunta}",
+            "me explica {pergunta}",
+            "me conta {pergunta}",
+            "claude {pergunta}",
+            "responde {pergunta}",
+            "preciso saber {pergunta}"
+          ]
+        },
+        {
+          "name": "ConversaIntent",
+          "slots": [
+            {
+              "name": "texto",
+              "type": "TEXTO_LIVRE"
+            }
+          ],
+          "samples": [
+            "{texto}"
+          ]
+        },
+        {
+          "name": "ContinuarIntent",
+          "slots": [],
+          "samples": [
+            "continuar",
+            "continua",
+            "continue",
+            "pode falar",
+            "já terminou",
+            "e aí",
+            "e a resposta",
+            "qual a resposta",
+            "terminou"
+          ]
+        },
+        {
+          "name": "NovaConversaIntent",
+          "slots": [],
+          "samples": [
+            "nova conversa",
+            "começar de novo",
+            "recomeçar",
+            "esquece tudo",
+            "limpar conversa",
+            "apaga a conversa"
+          ]
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": [
+            "tchau",
+            "sair",
+            "obrigado é só isso"
+          ]
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        }
+      ],
+      "types": [
+        {
+          "name": "TEXTO_LIVRE",
+          "values": [
+            {
+              "name": {
+                "value": "qual é a capital da frança"
+              }
+            },
+            {
+              "name": {
+                "value": "me conta uma piada"
+              }
+            },
+            {
+              "name": {
+                "value": "como funciona um motor elétrico"
+              }
+            },
+            {
+              "name": {
+                "value": "quem descobriu o brasil"
+              }
+            },
+            {
+              "name": {
+                "value": "o que é inteligência artificial"
+              }
+            },
+            {
+              "name": {
+                "value": "traduz bom dia para o inglês"
+              }
+            },
+            {
+              "name": {
+                "value": "me dá uma ideia de jantar"
+              }
+            },
+            {
+              "name": {
+                "value": "quanto é sete vezes oito"
+              }
+            },
+            {
+              "name": {
+                "value": "explica a teoria da relatividade de um jeito simples"
+              }
+            },
+            {
+              "name": {
+                "value": "escreve um poema curto sobre o mar"
+              }
+            },
+            {
+              "name": {
+                "value": "qual a diferença entre vírus e bactéria"
+              }
+            },
+            {
+              "name": {
+                "value": "por que o céu é azul"
+              }
+            },
+            {
+              "name": {
+                "value": "me ajuda a escolher um nome para meu cachorro"
+              }
+            },
+            {
+              "name": {
+                "value": "resume a história da segunda guerra mundial"
+              }
+            },
+            {
+              "name": {
+                "value": "quantos anos tem o universo"
+              }
+            },
+            {
+              "name": {
+                "value": "sim"
+              }
+            },
+            {
+              "name": {
+                "value": "não"
+              }
+            },
+            {
+              "name": {
+                "value": "pode ser"
+              }
+            },
+            {
+              "name": {
+                "value": "e depois"
+              }
+            },
+            {
+              "name": {
+                "value": "fala mais sobre isso"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

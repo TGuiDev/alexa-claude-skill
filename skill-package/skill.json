@@ -1,0 +1,50 @@
+{
+  "manifest": {
+    "publishingInformation": {
+      "locales": {
+        "pt-BR": {
+          "name": "Modo Claude",
+          "summary": "Converse com o Claude, o assistente de IA da Anthropic.",
+          "description": "Faça perguntas e converse livremente com o Claude pela sua Alexa. A skill lembra o contexto enquanto estiver aberta.",
+          "examplePhrases": [
+            "Alexa, abrir modo claude",
+            "Alexa, pedir ao modo claude para me explicar o que é um buraco negro",
+            "pergunta qual a capital da austrália"
+          ],
+          "keywords": [
+            "claude",
+            "ia",
+            "assistente",
+            "chat"
+          ]
+        }
+      },
+      "isAvailableWorldwide": false,
+      "distributionCountries": [
+        "BR"
+      ],
+      "testingInstructions": "Abra a skill e faça qualquer pergunta.",
+      "category": "KNOWLEDGE_AND_TRIVIA"
+    },
+    "apis": {
+      "custom": {
+        "endpoint": {
+          "uri": "https://alexa.example.com/alexa",
+          "sslCertificateType": "Trusted"
+        },
+        "interfaces": []
+      }
+    },
+    "privacyAndCompliance": {
+      "allowsPurchases": false,
+      "usesPersonalInfo": false,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false,
+      "locales": {
+        "pt-BR": {}
+      }
+    }
+  },
+  "manifestVersion": "1.0"
+}
