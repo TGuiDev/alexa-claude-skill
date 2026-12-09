@@ -1,7 +1,8 @@
 import express from "express";
 import { ExpressAdapter } from "ask-sdk-express-adapter";
 import { buildSkill } from "./skill.js";
-import { config } from "./config.js";
+import { config, serverToolsEnabled } from "./config.js";
+import { passphraseEnabled } from "./security.js";
 
 const app = express();
 const adapter = new ExpressAdapter(buildSkill(), config.verifySignature, config.verifySignature);
@@ -14,10 +15,20 @@ app.post("/alexa", adapter.getRequestHandlers());
 
 app.listen(config.port, () => {
   console.log(`Skill Alexa + Claude ouvindo na porta ${config.port} (modelo ${config.model})`);
-  if (!config.verifySignature) {
-    console.warn("ATENÇÃO: verificação de assinatura da Alexa DESATIVADA.");
+  if (!config.verifySignature) console.warn("ATENÇÃO: verificação de assinatura da Alexa DESATIVADA.");
+  if (!config.skillId) console.warn("ALEXA_SKILL_ID não definido: qualquer skill pode chamar este endpoint.");
+
+  if (!serverToolsEnabled()) {
+    console.log("Ações no servidor desativadas (defina DOKPLOY_URL e DOKPLOY_API_KEY).");
+    return;
   }
-  if (!config.skillId) {
-    console.warn("ALEXA_SKILL_ID não definido: qualquer skill pode chamar este endpoint.");
+  console.log("Ações no servidor ATIVADAS via Dokploy.");
+  if (config.allowedUserIds.length === 0) {
+    console.warn("ALLOWED_USER_IDS vazio: qualquer conta Alexa com acesso à skill pode agir no servidor.");
   }
+  console.log(
+    passphraseEnabled()
+      ? "Exclusões ativadas (protegidas por palavra de acesso)."
+      : "Exclusões desativadas (ACCESS_PHRASE ausente ou com menos de 8 letras).",
+  );
 });
