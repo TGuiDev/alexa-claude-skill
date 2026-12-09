@@ -4,6 +4,23 @@ function intEnv(name: string, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function listEnv(name: string): string[] {
+  return (process.env[name] ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** "nome=valor,nome2=valor2" → Map */
+function mapEnv(name: string): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const pair of listEnv(name)) {
+    const i = pair.indexOf("=");
+    if (i > 0) map.set(pair.slice(0, i).trim(), pair.slice(i + 1).trim());
+  }
+  return map;
+}
+
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 export type Effort = (typeof EFFORTS)[number];
 
@@ -20,4 +37,18 @@ export const config = {
   timeoutMs: intEnv("CLAUDE_TIMEOUT_MS", 6000),
   maxHistoryTurns: intEnv("MAX_HISTORY_TURNS", 6),
   verifySignature: process.env.VERIFY_SIGNATURE !== "false",
+
+  // Ações no servidor
+  dokployUrl: (process.env.DOKPLOY_URL ?? "").replace(/\/+$/, ""),
+  dokployApiKey: process.env.DOKPLOY_API_KEY ?? "",
+  allowedUserIds: listEnv("ALLOWED_USER_IDS"),
+  accessPhrase: process.env.ACCESS_PHRASE ?? "",
+  sites: mapEnv("SITES"),
+  diskPaths: mapEnv("DISK_PATHS"),
+  auditLog: process.env.AUDIT_LOG || "/data/audit.log",
+  confirmTtlMs: intEnv("CONFIRM_TTL_SECONDS", 120) * 1000,
+  maxPassphraseFailures: intEnv("MAX_PASSPHRASE_FAILURES", 3),
+  lockoutMs: intEnv("LOCKOUT_MINUTES", 15) * 60 * 1000,
 };
+
+export const serverToolsEnabled = () => Boolean(config.dokployUrl && config.dokployApiKey);
