@@ -7,7 +7,7 @@ export type Turn = { role: "user" | "assistant"; content: string };
 
 export type AskResult = { type: "answer"; text: string } | { type: "action"; action: PreparedAction };
 
-export type AskOptions = { serverTools: boolean; passphraseEnabled: boolean };
+export type AskOptions = { serverTools: boolean; passphraseEnabled: boolean; sessionId?: string };
 
 let client: Anthropic | undefined;
 

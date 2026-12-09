@@ -19,6 +19,19 @@ import {
 } from "./security.js";
 import { escapeSsml, toSpeech, truncateForAlexa } from "./speech.js";
 
+/** Funções do backend Claude Code, carregadas só quando ele está em uso. */
+async function cli() {
+  return config.backend === "cli" ? import("./claude-cli.js") : undefined;
+}
+
+function askOptions(input: HandlerInput) {
+  return {
+    serverTools: serverToolsEnabled() && userAllowed(userId(input)),
+    passphraseEnabled: passphraseEnabled(),
+    sessionId: sessionId(input),
+  };
+}
+
 const REPROMPT = "Quer perguntar mais alguma coisa?";
 const STILL_THINKING =
   "Ainda estou pensando nessa. Diga continuar daqui a pouco para ouvir a resposta.";
@@ -105,10 +118,7 @@ async function ask(input: HandlerInput, rawQuestion: string): Promise<Response> 
   const entry = startPending(
     id,
     question,
-    askClaude(getHistory(input), question, {
-      serverTools: serverToolsEnabled() && userAllowed(userId(input)),
-      passphraseEnabled: passphraseEnabled(),
-    }),
+    askClaude(getHistory(input), question, askOptions(input)),
   );
   const result = await waitFor(entry, config.timeoutMs);
 
@@ -138,10 +148,12 @@ async function execute(input: HandlerInput, auth: "confirmacao" | "palavra_de_ac
   try {
     const message = await action.run();
     await audit({ event: "action_executed", userId: userId(input), action: action.description, auth });
+    (await cli())?.noteForSession(id, `o usuário confirmou e a ação foi executada: ${message}`);
     pushHistory(input, question, message);
     return speakAnswer(input, message);
   } catch (err) {
     await audit({ event: "action_failed", userId: userId(input), action: action.description, auth, detail: String(err) });
+    (await cli())?.noteForSession(id, `a ação "${action.description}" foi confirmada mas falhou: ${String(err).slice(0, 200)}`);
     pushHistory(input, question, `Tentei ${action.description}, mas deu erro.`);
     return say(input, `Não consegui ${escapeSsml(action.description)}. O Dokploy devolveu um erro.`);
   }
@@ -181,6 +193,7 @@ async function cancelPendingAction(input: HandlerInput): Promise<Response | unde
   if (!pending) return undefined;
   clearPendingAction(id);
   await audit({ event: "action_cancelled", userId: userId(input), action: pending.action.description });
+  (await cli())?.noteForSession(id, `o usuário cancelou a ação "${pending.action.description}".`);
   pushHistory(input, pending.question, `Ação cancelada: ${pending.action.description}.`);
   return say(input, "Tudo bem, cancelei.");
 }
@@ -195,6 +208,7 @@ const LaunchHandler: RequestHandler = {
     } else if (serverToolsEnabled() && config.allowedUserIds.length === 0) {
       console.log(`ALLOWED_USER_IDS vazio. Seu userId da Alexa é: ${userId(input)}`);
     }
+    void cli().then((c) => c?.warmUp(sessionId(input), askOptions(input)));
     return say(input, "Modo Claude ativado. O que você quer saber?", "Pode perguntar o que quiser.");
   },
 };
@@ -264,9 +278,10 @@ const PassphraseHandler: RequestHandler = {
 
 const NewConversationHandler: RequestHandler = {
   canHandle: (input) => isIntent(input, "NovaConversaIntent"),
-  handle(input) {
+  async handle(input) {
     clearPending(sessionId(input));
     clearPendingAction(sessionId(input));
+    (await cli())?.closeSession(sessionId(input));
     input.attributesManager.setSessionAttributes({ history: [] });
     return say(input, "Pronto, comecei uma conversa nova. O que você quer saber?");
   },
@@ -294,6 +309,7 @@ const StopHandler: RequestHandler = {
     const cancelled = await cancelPendingAction(input);
     if (cancelled) return cancelled;
     clearPending(sessionId(input));
+    (await cli())?.closeSession(sessionId(input));
     return input.responseBuilder.speak("Até mais!").withShouldEndSession(true).getResponse();
   },
 };
@@ -310,9 +326,10 @@ const FallbackHandler: RequestHandler = {
 
 const SessionEndedHandler: RequestHandler = {
   canHandle: (input) => Alexa.getRequestType(input.requestEnvelope) === "SessionEndedRequest",
-  handle(input) {
+  async handle(input) {
     clearPending(sessionId(input));
     clearPendingAction(sessionId(input));
+    (await cli())?.closeSession(sessionId(input));
     return input.responseBuilder.getResponse();
   },
 };

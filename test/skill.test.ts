@@ -38,13 +38,13 @@ describe("conversa", () => {
       { role: "assistant", content: "olá" },
     ];
     await buildSkill().invoke(intentRequest("ConversaIntent", { texto: "e aí" }, { history }));
-    expect(mockedAsk).toHaveBeenLastCalledWith(history, "e aí", { serverTools: true, passphraseEnabled: true });
+    expect(mockedAsk).toHaveBeenLastCalledWith(history, "e aí", { serverTools: true, passphraseEnabled: true, sessionId: "sessao-teste" });
   });
 
   it("não libera ferramentas para usuário fora da lista", async () => {
     mockedAsk.mockImplementation(async () => ({ type: "answer", text: "ok" }));
     await buildSkill().invoke(intentRequest("ConversaIntent", { texto: "oi" }, {}, "intruso"));
-    expect(mockedAsk).toHaveBeenLastCalledWith([], "oi", { serverTools: false, passphraseEnabled: true });
+    expect(mockedAsk).toHaveBeenLastCalledWith([], "oi", { serverTools: false, passphraseEnabled: true, sessionId: "sessao-teste" });
   });
 
   it("nunca manda a palavra de acesso ao modelo", async () => {

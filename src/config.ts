@@ -39,7 +39,7 @@ export const config = {
   cliModel: process.env.CLAUDE_CLI_MODEL || "haiku",
   cliTimeoutMs: intEnv("CLAUDE_CLI_TIMEOUT_MS", 60000),
   effort: effortEnv(),
-  timeoutMs: intEnv("CLAUDE_TIMEOUT_MS", 6000),
+  timeoutMs: intEnv("CLAUDE_TIMEOUT_MS", 7000),
   maxHistoryTurns: intEnv("MAX_HISTORY_TURNS", 6),
   verifySignature: process.env.VERIFY_SIGNATURE !== "false",
 

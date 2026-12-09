@@ -25,7 +25,7 @@ app.get("/health", (_req, res) => {
 
 app.post("/alexa", adapter.getRequestHandlers());
 
-app.listen(config.port, () => {
+const server = app.listen(config.port, () => {
   console.log(`Skill Alexa + Claude ouvindo na porta ${config.port} (modelo ${config.model})`);
   if (!config.verifySignature) console.warn("ATENÇÃO: verificação de assinatura da Alexa DESATIVADA.");
   if (!config.skillId) console.warn("ALEXA_SKILL_ID não definido: qualquer skill pode chamar este endpoint.");
@@ -43,4 +43,11 @@ app.listen(config.port, () => {
       ? "Exclusões ativadas (protegidas por palavra de acesso)."
       : "Exclusões desativadas (ACCESS_PHRASE ausente ou com menos de 8 letras).",
   );
+});
+
+// Ao desligar o container, fecha as sessões abertas do Claude Code.
+process.on("SIGTERM", async () => {
+  if (config.backend === "cli") (await import("./claude-cli.js")).closeAllSessions();
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 3000).unref();
 });
