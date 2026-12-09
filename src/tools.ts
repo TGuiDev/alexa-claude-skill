@@ -56,6 +56,28 @@ export function resolveByName<T>(items: T[], spoken: string, nameOf: (t: T) => s
   return `Mais de um resultado para "${spoken}": ${many.map(nameOf).slice(0, 10).join(", ")}. Pergunte ao usuário qual deles.`;
 }
 
+/** Containers de serviços do Swarm têm nome "<serviço>.<réplica>.<id da tarefa>". */
+export function swarmService(name: string): string | undefined {
+  return /^(.+)\.\d+\.[a-z0-9]{25}$/.exec(name)?.[1];
+}
+
+/** Mexer direto num container do Swarm em execução deixa um container órfão: o certo é reimplantar o app. */
+function swarmGuard(c: dokploy.Container): ToolOutcome | undefined {
+  const service = swarmService(c.name);
+  if (!service || c.state !== "running") return undefined;
+  return result(
+    `O container ${c.name} pertence ao serviço ${service}, gerenciado pelo Swarm. Mexer direto nele deixa um container órfão. ` +
+      `Use gerenciar_app com acao "reimplantar" no app correspondente.`,
+  );
+}
+
+/** Prefere os containers em execução (o Swarm deixa os antigos parados com o mesmo nome). */
+export function resolveContainer(all: dokploy.Container[], spoken: string): dokploy.Container | string {
+  const running = all.filter((c) => c.state === "running");
+  const fromRunning = resolveByName(running, spoken, (x) => x.name);
+  return typeof fromRunning === "string" ? resolveByName(all, spoken, (x) => x.name) : fromRunning;
+}
+
 const kindLabel = (a: dokploy.App) => (a.kind === "compose" ? "o compose" : "o app");
 
 const APP_ACTIONS = {
@@ -162,7 +184,7 @@ const TOOLS: ToolDef[] = [
     spec: {
       name: "gerenciar_app",
       description:
-        "Reimplanta (reinicia), para ou inicia um app ou compose do Dokploy. A skill pede confirmação ao usuário antes de executar.",
+        "Reimplanta (reinicia), para ou inicia um app ou compose do Dokploy. Use esta ferramenta quando o usuário pedir para reiniciar, reimplantar, parar ou ligar um app ou site. A skill pede confirmação ao usuário antes de executar.",
       input_schema: schema({
         app: { type: "string", description: "Nome do app como o usuário falou" },
         acao: { type: "string", enum: Object.keys(APP_ACTIONS) },
@@ -191,13 +213,16 @@ const TOOLS: ToolDef[] = [
     level: "confirm",
     spec: {
       name: "reiniciar_container",
-      description: "Reinicia um container Docker pelo nome. A skill pede confirmação ao usuário antes de executar.",
+      description:
+        "Reinicia um container Docker específico. Use só quando o usuário falar explicitamente em container; para apps do Dokploy use gerenciar_app. A skill pede confirmação ao usuário antes de executar.",
       input_schema: schema({ container: { type: "string", description: "Nome (ou parte do nome) do container" } }),
       strict: true,
     },
     async handle(input: { container: string }) {
-      const c = resolveByName(await dokploy.listContainers(), input.container, (x) => x.name);
+      const c = resolveContainer(await dokploy.listContainers(), input.container);
       if (typeof c === "string") return result(c);
+      const guard = swarmGuard(c);
+      if (guard) return guard;
       return {
         kind: "action",
         action: {
@@ -251,8 +276,10 @@ const TOOLS: ToolDef[] = [
       strict: true,
     },
     async handle(input: { container: string }) {
-      const c = resolveByName(await dokploy.listContainers(), input.container, (x) => x.name);
+      const c = resolveContainer(await dokploy.listContainers(), input.container);
       if (typeof c === "string") return result(c);
+      const guard = swarmGuard(c);
+      if (guard) return guard;
       return {
         kind: "action",
         action: {

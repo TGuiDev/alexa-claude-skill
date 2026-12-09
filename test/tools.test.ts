@@ -12,6 +12,7 @@ vi.mock("../src/dokploy.js", async (orig) => ({
   ]),
   appAction: vi.fn(async () => undefined),
   cleanup: vi.fn(async () => undefined),
+  listContainers: vi.fn(async () => []),
 }));
 
 const dokploy = await import("../src/dokploy.js");
@@ -61,5 +62,46 @@ describe("ferramentas", () => {
   it("nome ambíguo volta como resultado para o modelo perguntar", async () => {
     const out = await runTool("gerenciar_app", { app: "beszel", acao: "parar" }, true);
     expect(out.kind).toBe("result");
+  });
+});
+
+describe("resolveContainer", async () => {
+  const { resolveContainer } = await import("../src/tools.js");
+  const c = (name: string, state: string) => ({ containerId: name, name, image: "x", state, status: "" });
+  it("prefere o container em execução quando há antigos parados com o mesmo nome", () => {
+    const all = [c("sinuca-web.1.aaa", "exited"), c("sinuca-web.1.bbb", "running"), c("sinuca-web.1.ccc", "exited")];
+    const r = resolveContainer(all, "sinuca web");
+    expect(typeof r !== "string" && r.name).toBe("sinuca-web.1.bbb");
+  });
+  it("cai para todos se nenhum em execução bater", () => {
+    const r = resolveContainer([c("velho.1.x", "exited")], "velho");
+    expect(typeof r !== "string" && r.name).toBe("velho.1.x");
+  });
+});
+
+describe("containers do Swarm", async () => {
+  const { swarmService } = await import("../src/tools.js");
+  it("reconhece o nome de tarefa do Swarm", () => {
+    expect(swarmService("sinuca-web-zakhup.1.2s0k4dc2icjen1uibyy4j5omm")).toBe("sinuca-web-zakhup");
+    expect(swarmService("gallant_babbage")).toBeUndefined();
+  });
+
+  it("recusa reiniciar ou remover container do Swarm em execução", async () => {
+    vi.mocked(dokploy.listContainers).mockImplementation(async () => [
+      { containerId: "1", name: "app-x.1.aaaaaaaaaaaaaaaaaaaaaaaaa", image: "i", state: "running", status: "" },
+    ]);
+    for (const tool of ["reiniciar_container", "remover_container"]) {
+      const out = await runTool(tool, { container: "app x" }, true);
+      expect(out.kind).toBe("result");
+      if (out.kind === "result") expect(out.content).toContain("gerenciar_app");
+    }
+  });
+
+  it("permite remover container parado do Swarm (limpeza)", async () => {
+    vi.mocked(dokploy.listContainers).mockImplementation(async () => [
+      { containerId: "1", name: "app-x.1.aaaaaaaaaaaaaaaaaaaaaaaaa", image: "i", state: "exited", status: "" },
+    ]);
+    const out = await runTool("remover_container", { container: "app x" }, true);
+    expect(out.kind).toBe("action");
   });
 });
