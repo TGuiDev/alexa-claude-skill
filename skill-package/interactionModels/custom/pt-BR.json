@@ -21,7 +21,9 @@
             "me conta {pergunta}",
             "claude {pergunta}",
             "responde {pergunta}",
-            "preciso saber {pergunta}"
+            "preciso saber {pergunta}",
+            "servidor {pergunta}",
+            "no servidor {pergunta}"
           ]
         },
         {
@@ -61,6 +63,42 @@
             "esquece tudo",
             "limpar conversa",
             "apaga a conversa"
+          ]
+        },
+        {
+          "name": "PalavraAcessoIntent",
+          "slots": [
+            {
+              "name": "senha",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "a palavra é {senha}",
+            "palavra de acesso {senha}",
+            "a palavra de acesso é {senha}",
+            "palavra {senha}",
+            "senha {senha}",
+            "a senha é {senha}",
+            "o código é {senha}"
+          ]
+        },
+        {
+          "name": "AMAZON.YesIntent",
+          "samples": [
+            "confirmo",
+            "pode fazer",
+            "pode sim",
+            "manda ver",
+            "confirma"
+          ]
+        },
+        {
+          "name": "AMAZON.NoIntent",
+          "samples": [
+            "não precisa",
+            "deixa pra lá",
+            "não faz isso"
           ]
         },
         {
@@ -169,27 +207,42 @@
             },
             {
               "name": {
-                "value": "sim"
-              }
-            },
-            {
-              "name": {
-                "value": "não"
-              }
-            },
-            {
-              "name": {
-                "value": "pode ser"
-              }
-            },
-            {
-              "name": {
                 "value": "e depois"
               }
             },
             {
               "name": {
                 "value": "fala mais sobre isso"
+              }
+            },
+            {
+              "name": {
+                "value": "como está o servidor"
+              }
+            },
+            {
+              "name": {
+                "value": "quais containers estão parados"
+              }
+            },
+            {
+              "name": {
+                "value": "o site está no ar"
+              }
+            },
+            {
+              "name": {
+                "value": "quanto espaço tem no disco"
+              }
+            },
+            {
+              "name": {
+                "value": "reinicia o app do blog"
+              }
+            },
+            {
+              "name": {
+                "value": "limpa as imagens do docker"
               }
             }
           ]
