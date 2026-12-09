@@ -5,3 +5,12 @@ services:
     env_file: .env
     ports:
       - "3000:3000"
+    volumes:
+      # Log de auditoria das ações no servidor
+      - audit:/data
+      # Discos extras para o status (opcional, somente leitura). Use com DISK_PATHS.
+      # - /mnt/storage:/host/storage:ro
+      # - /mnt/hd320:/host/hd320:ro
+
+volumes:
+  audit:
