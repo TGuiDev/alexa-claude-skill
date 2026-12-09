@@ -26,6 +26,32 @@ Echo ──► Alexa (nuvem Amazon) ──HTTPS──► este servidor (/alexa) 
 | "nova conversa" | Apaga o contexto da conversa |
 | "ajuda" | Explica como usar |
 | "parar" / "tchau" | Sai |
+| "como está o servidor?" / "quais containers estão parados?" | Consulta o servidor (se as ações estiverem ativas) |
+| "reinicia o app X" → "sim" | Ação com confirmação |
+| "apaga o app X" → "a palavra é ..." | Exclusão com palavra de acesso |
+
+## Ações no servidor
+
+Com `DOKPLOY_URL` e `DOKPLOY_API_KEY` definidos, o Claude ganha ferramentas para administrar o servidor **pela API do Dokploy**. O container da skill não tem acesso ao Docker.
+
+| Nível | Ferramentas | Como é autorizado |
+|---|---|---|
+| Consulta | estado do servidor (memória, CPU, carga, discos), apps, containers, sites no ar | Executa direto |
+| Ação | reimplantar, parar ou iniciar um app; reiniciar um container | A skill pergunta "Confirma?" e só executa com **"sim"** |
+| Exclusão | apagar app/compose (e volumes, se pedido), remover container, limpeza do Docker | Só com a **palavra de acesso** ("a palavra é ...") |
+
+Como a segurança funciona:
+
+- **Quem decide é o código, não o modelo.** O Claude só *propõe* uma ação. Ela fica guardada no servidor da skill e só é executada pelo handler de confirmação. O modelo não tem como executar nada sozinho.
+- **O Claude nunca vê a palavra de acesso.** Enquanto uma exclusão espera a palavra, qualquer fala é tratada como tentativa e não é enviada ao modelo. Se a palavra aparecer em outra fala, ela é removida antes do envio.
+- **Bloqueio:** depois de `MAX_PASSPHRASE_FAILURES` tentativas erradas (padrão 3), as exclusões ficam bloqueadas por `LOCKOUT_MINUTES` (padrão 15). O bloqueio vale para todas as sessões.
+- **A confirmação expira** em `CONFIRM_TTL_SECONDS` (padrão 120 s), e mudar de assunto a descarta.
+- **Só a sua conta:** com `ALLOWED_USER_IDS`, outras contas Alexa só conversam. Para descobrir o seu userId, abra a skill uma vez com a lista vazia e veja o log.
+- **Nomes ambíguos** ("sinuca" quando existem `sinuca-web` e `sinuca-server`) nunca viram ação: o Claude pergunta qual deles.
+- **Auditoria:** toda ação executada, cancelada ou com falha, e toda tentativa errada de palavra de acesso, é gravada em `AUDIT_LOG` (padrão `/data/audit.log`) e no log do container. A palavra em si nunca é registrada.
+- Sem `ACCESS_PHRASE` (ou com menos de 8 letras), as ferramentas de exclusão nem são oferecidas ao modelo.
+
+> A palavra de acesso é falada em voz alta: quem estiver por perto ouve, e a Amazon guarda a transcrição. Use uma palavra que você não usa em nenhum outro lugar e troque-a de vez em quando.
 
 ## Rodando
 
@@ -45,6 +71,15 @@ cp .env.example .env
 | `MAX_HISTORY_TURNS` | `6` | Trocas mantidas na memória da sessão |
 | `PORT` | `3000` | Porta HTTP |
 | `VERIFY_SIGNATURE` | `true` | Só desative para testes locais com `curl` |
+| `DOKPLOY_URL` | — | URL do Dokploy (no próprio Dokploy: `http://dokploy:3000`). Ativa as ações |
+| `DOKPLOY_API_KEY` | — | Chave da API do Dokploy (crie uma só para a skill) |
+| `ALLOWED_USER_IDS` | — | userIds da Alexa que podem agir no servidor |
+| `ACCESS_PHRASE` | — | Palavra de acesso das exclusões (mín. 8 letras) |
+| `SITES` | — | Sites verificáveis: `blog=https://...,loja=https://...` |
+| `DISK_PATHS` | — | Discos extras no status: `backup=/host/storage` (monte só leitura) |
+| `AUDIT_LOG` | `/data/audit.log` | Arquivo de auditoria |
+| `CONFIRM_TTL_SECONDS` | `120` | Validade de uma confirmação pendente |
+| `MAX_PASSPHRASE_FAILURES` / `LOCKOUT_MINUTES` | `3` / `15` | Bloqueio por tentativas erradas |
 
 ### 2. Local
 
@@ -60,7 +95,7 @@ npm test           # testes
 docker compose up -d --build
 ```
 
-No **Dokploy**: crie uma aplicação apontando para este repositório (build type *Dockerfile*), configure as variáveis de ambiente, exponha a porta `3000` e associe um domínio com HTTPS (ex.: `alexa.seudominio.com`). O endpoint da skill fica em `https://alexa.seudominio.com/alexa` e o health check em `/health`.
+No **Dokploy**: crie uma aplicação apontando para este repositório (build type *Dockerfile*), configure as variáveis de ambiente, exponha a porta `3000` e associe um domínio com HTTPS (ex.: `alexa.seudominio.com`). O endpoint da skill fica em `https://alexa.seudominio.com/alexa` e o health check em `/health`. Para as ações no servidor, use `DOKPLOY_URL=http://dokploy:3000` e monte um volume em `/data` para o log de auditoria.
 
 ## Criando a skill na Amazon
 
@@ -78,7 +113,11 @@ Se preferir a [ASK CLI](https://developer.amazon.com/docs/smapi/quick-start-alex
 src/
   index.ts      servidor Express + verificação da Alexa
   skill.ts      handlers (abrir, perguntar, continuar, nova conversa, ajuda, sair)
-  claude.ts     chamada à API do Claude e prompt de sistema para voz
+  claude.ts     chamada à API do Claude, loop de ferramentas e prompt de voz
+  tools.ts      ferramentas do servidor e seus níveis de autorização
+  dokploy.ts    cliente da API do Dokploy
+  security.ts   palavra de acesso, bloqueio, usuários autorizados, ações pendentes
+  audit.ts      log de auditoria
   pending.ts    respostas que passaram do tempo limite da Alexa
   speech.ts     limpeza de Markdown e escape de SSML
   config.ts     variáveis de ambiente
