@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { intentRequest, ssml } from "./helpers.js";
 
 process.env.CLAUDE_TIMEOUT_MS = "50";
+process.env.ALEXA_SKILL_ID = "amzn1.ask.skill.teste";
 process.env.DOKPLOY_URL = "http://dokploy.test";
 process.env.DOKPLOY_API_KEY = "chave";
 process.env.ACCESS_PHRASE = "Abacaxi Azul";

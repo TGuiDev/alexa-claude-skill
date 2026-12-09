@@ -32,7 +32,7 @@ Echo ──► Alexa (nuvem Amazon) ──HTTPS──► este servidor (/alexa) 
 
 ## Ações no servidor
 
-Com `DOKPLOY_URL` e `DOKPLOY_API_KEY` definidos, o Claude ganha ferramentas para administrar o servidor **pela API do Dokploy**. O container da skill não tem acesso ao Docker.
+Com `DOKPLOY_URL`, `DOKPLOY_API_KEY` e `ALEXA_SKILL_ID` definidos, o Claude ganha ferramentas para administrar o servidor **pela API do Dokploy**. O container da skill não tem acesso ao Docker.
 
 | Nível | Ferramentas | Como é autorizado |
 |---|---|---|

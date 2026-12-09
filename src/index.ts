@@ -19,7 +19,7 @@ app.listen(config.port, () => {
   if (!config.skillId) console.warn("ALEXA_SKILL_ID não definido: qualquer skill pode chamar este endpoint.");
 
   if (!serverToolsEnabled()) {
-    console.log("Ações no servidor desativadas (defina DOKPLOY_URL e DOKPLOY_API_KEY).");
+    console.log("Ações no servidor desativadas (defina DOKPLOY_URL, DOKPLOY_API_KEY e ALEXA_SKILL_ID).");
     return;
   }
   console.log("Ações no servidor ATIVADAS via Dokploy.");

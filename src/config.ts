@@ -51,4 +51,5 @@ export const config = {
   lockoutMs: intEnv("LOCKOUT_MINUTES", 15) * 60 * 1000,
 };
 
-export const serverToolsEnabled = () => Boolean(config.dokployUrl && config.dokployApiKey);
+// Exige o ID da skill: sem ele, qualquer skill da Amazon apontada para este endpoint poderia pedir ações.
+export const serverToolsEnabled = () => Boolean(config.dokployUrl && config.dokployApiKey && config.skillId);
