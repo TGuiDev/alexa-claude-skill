@@ -17,7 +17,7 @@ import {
   setPendingAction,
   userAllowed,
 } from "./security.js";
-import { escapeSsml, toSpeech, truncateForAlexa } from "./speech.js";
+import { escapeSsml, splitSpeech, toPlain, truncateForAlexa } from "./speech.js";
 import type { PreparedAction } from "./tools.js";
 
 /** Funções de sessão do backend em uso (Claude Code no container ou agente do host). */
@@ -74,8 +74,30 @@ function say(input: HandlerInput, speech: string, reprompt = REPROMPT): Response
   return input.responseBuilder.speak(speech).reprompt(reprompt).getResponse();
 }
 
+const ASK_MORE = "Quer que eu continue?";
+
+/** Fala a resposta; se for longa, fala só o começo e guarda o resto para "continuar". */
 function speakAnswer(input: HandlerInput, answer: string): Response {
-  return say(input, truncateForAlexa(toSpeech(answer)));
+  return speakPart(input, toPlain(answer));
+}
+
+function speakPart(input: HandlerInput, plain: string): Response {
+  const { head, rest } = splitSpeech(plain, config.speechMaxChars);
+  setRest(input, rest);
+  const speech = truncateForAlexa(escapeSsml(head));
+  return rest ? say(input, `${speech} ${ASK_MORE}`, "Diga sim para eu continuar.") : say(input, speech);
+}
+
+function getRest(input: HandlerInput): string {
+  const rest = input.attributesManager.getSessionAttributes().rest;
+  return typeof rest === "string" ? rest : "";
+}
+
+function setRest(input: HandlerInput, rest: string): void {
+  const attrs = input.attributesManager.getSessionAttributes();
+  if (rest) attrs.rest = rest;
+  else delete attrs.rest;
+  input.attributesManager.setSessionAttributes(attrs);
 }
 
 /** Fala "deixa eu pensar" enquanto o Claude responde (não bloqueia). */
@@ -121,6 +143,7 @@ function deliver(input: HandlerInput, question: string, result: AskResult): Resp
 
 async function ask(input: HandlerInput, rawQuestion: string): Promise<Response> {
   const id = sessionId(input);
+  setRest(input, ""); // pergunta nova descarta o resto da resposta anterior
   const question = redact(rawQuestion);
 
   sendProgressive(input);
@@ -260,6 +283,7 @@ const ContinueHandler: RequestHandler = {
   async handle(input) {
     const id = sessionId(input);
     const entry = getPending(id);
+    if (!entry && getRest(input)) return speakPart(input, getRest(input));
     if (!entry) return say(input, "Não tenho nenhuma resposta pendente. O que você quer saber?");
 
     const result = entry.result ?? (await waitFor(entry, config.timeoutMs));
@@ -279,6 +303,7 @@ const YesHandler: RequestHandler = {
   canHandle: (input) => isIntent(input, "AMAZON.YesIntent"),
   async handle(input) {
     const pending = getPendingAction(sessionId(input));
+    if (!pending && getRest(input)) return speakPart(input, getRest(input));
     if (!pending) return ask(input, "sim");
     if (pending.action.level === "passphrase") {
       return say(input, `Essa ação precisa da palavra de acesso. ${ASK_PASSPHRASE}`, ASK_PASSPHRASE);
@@ -290,7 +315,13 @@ const YesHandler: RequestHandler = {
 const NoHandler: RequestHandler = {
   canHandle: (input) => isIntent(input, "AMAZON.NoIntent"),
   async handle(input) {
-    return (await cancelPendingAction(input)) ?? ask(input, "não");
+    const cancelled = await cancelPendingAction(input);
+    if (cancelled) return cancelled;
+    if (getRest(input)) {
+      setRest(input, "");
+      return say(input, "Tudo bem.");
+    }
+    return ask(input, "não");
   },
 };
 

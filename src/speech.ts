@@ -3,7 +3,12 @@
  * remove marcação Markdown e escapa caracteres especiais de SSML.
  */
 export function toSpeech(text: string): string {
-  const plain = text
+  return escapeSsml(toPlain(text));
+}
+
+/** Remove a marcação Markdown e junta espaços (texto puro, ainda sem escapar). */
+export function toPlain(text: string): string {
+  return text
     .replace(/```[\s\S]*?```/g, " ") // blocos de código não fazem sentido em voz
     .replace(/`([^`]*)`/g, "$1")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
@@ -14,8 +19,29 @@ export function toSpeech(text: string): string {
     .replace(/(\*|_)(.*?)\1/g, "$2")
     .replace(/\s+/g, " ")
     .trim();
+}
 
-  return escapeSsml(plain);
+/**
+ * Divide uma resposta longa: a primeira parte (até ~max caracteres, terminando numa frase)
+ * é falada agora e o resto fica guardado para quando o usuário pedir para continuar.
+ */
+export function splitSpeech(text: string, max: number): { head: string; rest: string } {
+  if (text.length <= max * 1.25) return { head: text, rest: "" };
+  const sentences = text.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g) ?? [text];
+  let head = "";
+  let i = 0;
+  while (i < sentences.length && (head.length === 0 || head.length + sentences[i].length <= max)) {
+    head += sentences[i];
+    i++;
+  }
+  if (head.length > max * 2) {
+    // uma frase só enorme: corta no último espaço
+    const cut = head.slice(0, max);
+    const at = cut.lastIndexOf(" ");
+    const pos = at > max * 0.5 ? at : max;
+    return { head: head.slice(0, pos).trim() + "...", rest: (head.slice(pos) + sentences.slice(i).join("")).trim() };
+  }
+  return { head: head.trim(), rest: sentences.slice(i).join("").trim() };
 }
 
 export function escapeSsml(text: string): string {

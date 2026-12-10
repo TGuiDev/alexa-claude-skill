@@ -47,6 +47,8 @@ export const config = {
   effort: effortEnv(),
   timeoutMs: intEnv("CLAUDE_TIMEOUT_MS", 7000),
   maxHistoryTurns: intEnv("MAX_HISTORY_TURNS", 6),
+  /** Respostas maiores que isso são faladas em partes ("Quer que eu continue?"). ~30 s de fala. */
+  speechMaxChars: intEnv("SPEECH_MAX_CHARS", 450),
   verifySignature: process.env.VERIFY_SIGNATURE !== "false",
 
   // Ações no servidor

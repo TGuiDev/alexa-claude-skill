@@ -54,6 +54,32 @@ describe("conversa", () => {
     expect(sent.toLowerCase()).not.toContain("abacaxi");
   });
 
+  it("fala resposta longa em partes e continua com sim", async () => {
+    const long = Array.from({ length: 30 }, (_, i) => `Item ${i + 1} do relatório está ok.`).join(" ");
+    mockedAsk.mockImplementation(async () => ({ type: "answer", text: long }));
+    const skill = buildSkill();
+    const first = await skill.invoke(intentRequest("PerguntaIntent", { pergunta: "como está tudo" }));
+    expect(ssml(first)).toContain("Quer que eu continue?");
+    expect(ssml(first)).not.toContain("Item 30");
+    const rest = first.sessionAttributes?.rest as string;
+    expect(rest).toContain("Item 30");
+    expect(first.sessionAttributes?.history?.[1]?.content).toBe(long);
+
+    mockedAsk.mockClear();
+    const second = await skill.invoke(intentRequest("AMAZON.YesIntent", {}, first.sessionAttributes));
+    expect(mockedAsk).not.toHaveBeenCalled();
+    expect(ssml(second)).toContain("Item 30");
+    expect(second.sessionAttributes?.rest).toBeUndefined();
+  });
+
+  it("não com resto pendente encerra a leitura sem chamar o Claude", async () => {
+    mockedAsk.mockClear();
+    const res = await buildSkill().invoke(intentRequest("AMAZON.NoIntent", {}, { rest: "mais coisa." }));
+    expect(mockedAsk).not.toHaveBeenCalled();
+    expect(ssml(res)).toContain("Tudo bem.");
+    expect(res.sessionAttributes?.rest).toBeUndefined();
+  });
+
   it("pede para continuar quando o Claude demora, e entrega depois", async () => {
     let resolve!: (v: any) => void;
     mockedAsk.mockImplementation(() => new Promise((r) => (resolve = r)));
